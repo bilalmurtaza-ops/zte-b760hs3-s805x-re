@@ -101,3 +101,11 @@ mmc2: error -5 whilst initialising MMC card
 ```
 
 See the patch file [`boot/dts/meson-gxl-s805x-p241-emmc-50mhz.patch`](../boot/dts/meson-gxl-s805x-p241-emmc-50mhz.patch) and automated tool [`tools/dtb_emmc_patcher.py`](../tools/dtb_emmc_patcher.py). Immediately after rebooting with the patched DTB, `/dev/mmcblk2` (`MMC H8G4a`, `7.28 GiB`) came online cleanly and `armbian-install -a no` succeeded.
+
+### Live Mainline Linux 6.12 SSH Verification
+
+Once booted into Armbian OS `v26.11.0` (`6.12.117-ophub`, Debian 12 Bookworm) over the isolated direct-Ethernet link (`192.168.137.93`), SSH access confirmed all 4 Cortex-A53 cores online, **`148M/905M` idle RAM** (`53°C` under the passive heatsink), hardware RNG (`/dev/hwrng`), `NetworkManager`, `chronyd`, `vnstatd`, `watchdog`, and `sshd` running normally:
+
+| SSH Login Banner | Live `htop` Snapshot |
+| :---: | :---: |
+| ![Armbian OS v26.11.0 SSH banner](../assets/screen-armbian-ssh-banner.png) | ![htop on Armbian Linux 6.12](../assets/screen-armbian-htop.png) |

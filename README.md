@@ -63,7 +63,7 @@ Starting from a locked Android 7.1.2 IPTV box with **no microSD slot**, **no AV-
 | :--- | :--- | :--- | :--- |
 | **Model / Rev** | "PTCL Smart TV Box" | **ZTE ZXV10 B760HS3** (`B760HS3_PTCL`, `STBAN-ANDROIDSTB-069`) | [07-telemetry](docs/07-telemetry-sanitized.md) |
 | **SoC** | Generic "Quad-Core" | **Amlogic S805X** (`gxl_p241_1g`, 4× Cortex-A53 `r0p4` / `0xd03`, **1.2 GHz** cap, Mali-450 MP) | [01-hardware](docs/01-hardware-and-emmc-layout.md) |
-| **System RAM** | **"2 GB" (spoofed Settings UI)** | **1 GB Samsung DDR4-2400 (`K4A8G165WB-BCRC`)** — `908,484 kB` (`887 MiB`) kernel-visible | [RAM Proof](assets/screen-ram-proof.jpg) |
+| **System RAM** | **"2 GB" (spoofed Settings UI)** | **1 GB Samsung DDR4-2400 (`K4A8G165WB-BCRC`)** — `908,484 kB` (`887 MiB`) on Android 3.14, **`905M`** on mainline Linux 6.12 | [RAM Proof](assets/screen-ram-proof.jpg) / [SSH Banner](assets/screen-armbian-ssh-banner.png) |
 | **eMMC Flash** | "8 GB" | **SK Hynix `H26M41204HPR` (`H8G4a`)**, 8 GB eMMC 5.1 (`15,269,888` sectors / `7.28 GiB`) | [Macro](assets/pcb-emmc-ram-macro.jpg) |
 | **Wi-Fi / LAN** | Wireless + Ethernet | Realtek **`8189FTV`** (2.4 GHz SDIO, `D14`) + `dwmac-meson` via **PPT `PSF-16211`** magnetics | [PCB Photos](#visual-evidence-gallery) |
 | **microSD Slot** | Assumed present (S905X-like) | **Absent** (`nosdcard`) | [Front PCB](assets/pcb-front-annotated.jpg) |
@@ -94,6 +94,23 @@ Starting from a locked Android 7.1.2 IPTV box with **no microSD slot**, **no AV-
 | Spoofed "2 GB" → Actual `887 MiB` RAM | `USB_downHeader` Rejection (`Fault code: 0004`) | Signature Gate (`error code is 10015`) |
 | :---: | :---: | :---: |
 | ![Device Info HW showing 887 MiB RAM](assets/screen-ram-proof.jpg) | ![ZTE OTA Fault code 0004](assets/screen-ota-fault-0004.png) | ![Android Recovery error 10015](assets/screen-recovery-error-10015.jpg) |
+
+### 4. Live Mainline Linux 6.12 SSH Proof (Windows Direct-Ethernet Link)
+
+Captured over SSH (`root@armbian`) from the host Windows laptop while the B760HS3 was running **Armbian OS `v26.11.0` (`6.12.117-ophub`, Debian 12 Bookworm)** on the isolated direct-Ethernet ICS subnet (`192.168.137.93`):
+
+| Armbian SSH Login Banner (`uptime 2m`) | Live `htop` (`uptime 00:09:05`, 4 Cortex-A53 Cores) |
+| :---: | :---: |
+| ![Armbian OS v26.11.0 Linux 6.12.117-ophub SSH banner](assets/screen-armbian-ssh-banner.png) | ![htop on Armbian Linux 6.12 showing 4 cores and 148M/905M RAM](assets/screen-armbian-htop.png) |
+
+| Metric Observed Live on Mainline Linux 6.12 | Value | Technical Significance |
+| :--- | :--- | :--- |
+| **OS / Kernel** | `Armbian v26.11.0` / **`6.12.117-ophub`** | Confirms full mainline Debian 12 Bookworm boot on S805X (`Aml.S905x` profile) |
+| **LAN IPv4 (Direct Ethernet)** | `192.168.137.93` (`RX today: 214 KiB`) | Confirms `dwmac-meson` Ethernet + DHCP + OpenSSH (`root@pts/0`) working |
+| **Kernel-Visible RAM** | **`905M`** (`148M/905M` idle, `19%` at login) | **4th independent proof** of 1 GB physical DDR4 (`~16–19%` idle leaves >700 MiB free for services) |
+| **CPU / Thermals** | **4 cores online** (`0`–`3`), **`53°C`**, load `0.58 0.76 0.48` | Healthy thermal headroom under the stock passive aluminum heatsink |
+| **Mounted Storage (eMMC Layout)** | `28% of 6.6G` (`/`) & `39% of 510M` (`/boot`) | Matches `armbian-install -a no` (`mmcblk2p1` 512M FAT32 + `mmcblk2p2` rootfs) |
+| **Key Mainline Daemons Active** | `rngd -r /dev/hwrng`, `NetworkManager`, `chronyd`, `vnstatd`, `watchdog`, `agetty` (`115200`), `sshd` | Confirms **Amlogic hardware RNG (`/dev/hwrng`)**, `nowatchdog`, serial console, and networking all operational |
 
 ---
 
@@ -293,7 +310,7 @@ zte-b760hs3-s805x-re/
 │   └── dts/meson-gxl-s805x-p241-emmc-50mhz.patch
 ├── tools/                                       # 7 zero-dependency Python 3 CLIs
 ├── tests/                                       # 5 deterministic offline unittest suites (15 tests)
-└── assets/                                      # 8 annotated, web-optimized & PII-redacted images
+└── assets/                                      # 10 annotated, web-optimized & PII-redacted images
 ```
 
 ---
@@ -304,7 +321,7 @@ Latest offline verification run prior to publication:
 - **Unit Tests:** `15/15` passed (`python -m unittest discover -s tests -v`).
 - **CLI Smoke Tests:** Compiled, verified (`hcrc_ok=True`, `dcrc_ok=True`, `ih_type=6`), and linted `aml_autoscript.cmd`, `chain.cmd`, and `boot.cmd`; built and validated a test `update.zip` (`comment_len=96`, `sign_offset=0`, `custom_len=96`); verified `dtb_emmc_patcher.py` indentation preservation; verified `--help` across all `7` tools.
 - **OPSEC & Binary Hygiene:** Automated recursive scan returned **`0` hits** for credentials, local paths, full MACs, STBID, CPU serial, PCB barcode, un-anonymized operator IPs, or vendor binary extensions (`.apk`, `.so`, `.dex`, `.bin`, `.img`, `.exe`, `.dll`, `.dat`, `.scr`, `.dtb`, `.zip`).
-- **Visual & Link Integrity:** All `8` assets visually inspected post-redaction; all relative Markdown links and image embeds verified programmatically.
+- **Visual & Link Integrity:** All `10` assets visually inspected post-redaction (including live Armbian `6.12.117-ophub` SSH proofs); all relative Markdown links and image embeds verified programmatically.
 
 ---
 
