@@ -7,6 +7,7 @@
 [![Tests](https://img.shields.io/badge/Unit_Tests-15%2F15_Passing-16a34a?style=flat-square)](tests/)
 [![Python](https://img.shields.io/badge/Toolkit-Python_3.9%2B_Stdlib_Only-334155?style=flat-square)](tools/)
 [![License](https://img.shields.io/badge/License-MIT-0284c7?style=flat-square)](LICENSE)
+[![AI Prompt](https://img.shields.io/badge/AI_Agent_Prompt-Copy--Paste_Ready-7c3aed?style=flat-square)](AGENT_PROMPT.md)
 
 An evidence-grounded hardware reverse-engineering monograph, Android 7.1.2 Binder/JNI binary audit, bootloader disassembly study, mainline **Armbian Bookworm Linux 6.12** porting guide, post-flash lockout post-mortem, and zero-dependency Python 3 toolkit for the **PTCL ZTE ZXV10 B760HS3** Set-Top Box (`STBAN-ANDROIDSTB-069`).
 
@@ -23,6 +24,10 @@ An evidence-grounded hardware reverse-engineering monograph, Android 7.1.2 Binde
 > **This exact mistake is what locked out our own test unit.** After `armbian-install -a no` succeeded, we rebooted without wiping the legacy Android `boot` partition at **213 MiB (`0xd500000`)** — because `BLANK1="700"` preserves sectors `0`–`700 MiB`, Stock U-Boot `storeboot` kept booting a broken zombie Android kernel instead of Armbian, leaving our box locked out until hardware recovery (`X8` UART or eMMC MaskROM). **If you follow [`docs/04-safe-emmc-installation-guide.md`](docs/04-safe-emmc-installation-guide.md) and run the mandatory 16 MiB wipe at `seek=213` *before* rebooting, you should not hit this lockout.** Full post-mortem: [`docs/05-lockout-postmortem-and-s1-forensics.md`](docs/05-lockout-postmortem-and-s1-forensics.md).
 
 ---
+
+> [!TIP]
+> **Using an AI coding agent (Claude Code, Antigravity, Codex, Cursor, Gemini CLI)?**
+> Skip reading every page manually — copy the ready-made, fail-closed engineering prompt in **[`AGENT_PROMPT.md`](AGENT_PROMPT.md)**. It briefs your agent on every hardware quirk, all **6 fatal traps** (including the 213 MiB zombie Android lockout and `run update` vs `emmc_autoscript` handoff), exact offsets, mandatory off-box backups, and explicit human confirmation gates before any eMMC write.
 
 ## Contents
 
@@ -289,6 +294,7 @@ python tools/win_pnp_usb_watcher.py --interval-ms 50 --duration 30
 ```text
 zte-b760hs3-s805x-re/
 ├── README.md
+├── AGENT_PROMPT.md                              # Copy-paste fail-closed prompt for AI agents (Claude/Codex/Antigravity)
 ├── LICENSE                                      # MIT License (original code & docs only)
 ├── .gitignore                                   # Blocks vendor binaries, *.scr, *.dtb, *.zip, secrets
 ├── requirements.txt                             # Stdlib-only runtime; optional Pillow for asset gen

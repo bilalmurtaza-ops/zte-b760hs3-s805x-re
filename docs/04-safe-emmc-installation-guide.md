@@ -3,7 +3,7 @@
 This guide provides the **reproducible, trap-free workflow** for booting Armbian `6.12.117-ophub` from USB on a **ZTE ZXV10 B760HS3** and installing it permanently to internal eMMC **without hitting the 213 MB zombie Android lockout**.
 
 > [!CAUTION]
-> **Read before running `armbian-install`:** Never reboot immediately after `armbian-install -a no`. Follow **Step 5 (Mandatory 213 MB Wipe)** before powering off!
+> **Read before running `armbian-install`:** Never reboot immediately after `armbian-install -a no`. Follow **Step 5 (Off-Box Backup & Safe 213 MiB Wipe)** below — and **verify how Stock U-Boot will reach `emmc_autoscript` before wiping `seek=213`!** For an AI-assisted copy-paste workflow with mandatory safety gates, see [`AGENT_PROMPT.md`](../AGENT_PROMPT.md).
 
 ---
 
@@ -98,28 +98,35 @@ Verify the resulting partitions:
 
 ---
 
-## 6. Step 5 — **MANDATORY** Pre-Reboot Zombie Android Wipe
+## 6. Step 5 — Off-Box Backup & Safe Pre-Reboot Zombie Android Wipe
 
 > [!WARNING]
-> **DO NOT SKIP THIS STEP.** Skipping it causes the exact lockout documented in [05-lockout-postmortem-and-s1-forensics.md](05-lockout-postmortem-and-s1-forensics.md).
+> **DO NOT SKIP THE BACKUP OR HANDOFF CHECK.** Skipping the 213 MiB wipe causes the exact lockout documented in [05-lockout-postmortem-and-s1-forensics.md](05-lockout-postmortem-and-s1-forensics.md). Conversely, wiping `seek=213` *without* a verified boot handoff can drop Stock U-Boot `run update` straight into `recovery_from_flash`!
 
-Because `armbian-install -a no` leaves sectors `0`–`700 MB` untouched, the legacy Android `boot` partition remains intact at **213 MB (`0xd500000`)**. Erase its header and confirm standalone eMMC autoscript files exist before rebooting:
+Because `armbian-install -a no` leaves sectors `0`–`700 MiB` untouched, the legacy Android `boot` partition remains intact at **213 MiB (`0xd500000`)**. Before erasing it:
 
 ```bash
-# 1. Zero the first 16 MB of Android's legacy 'boot' partition at 213 MB (0xd500000)
-#    This guarantees Stock U-Boot 'imgread kernel boot' fails and falls through to 'run update'
-dd if=/dev/zero of=/dev/mmcblk2 bs=1M seek=213 count=16 conv=fsync
+# 0. Save an off-box backup of the preserved 0..700 MiB Android/bootloader region FIRST
+#    (copy emmc_0_700m.img.gz + sha256sum to your host PC over scp!)
+dd if=/dev/mmcblk2 bs=1M count=700 status=progress | gzip -1 > /tmp/emmc_0_700m.img.gz
+sha256sum /tmp/emmc_0_700m.img.gz
 
-# 2. Verify emmc_autoscript and u-boot.emmc exist on mmcblk2p1
+# 1. Verify emmc_autoscript and u-boot.emmc exist on mmcblk2p1
 mkdir -p /mnt/emmc_boot
 mount /dev/mmcblk2p1 /mnt/emmc_boot
 ls -la /mnt/emmc_boot/emmc_autoscript /mnt/emmc_boot/u-boot.emmc /mnt/emmc_boot/uEnv.txt
 sync
 umount /mnt/emmc_boot
 
-# 3. (Recommended) Verify or update U-Boot env if fw_setenv is configured for p1 env
-#    so cold boots execute emmc_autoscript directly without needing fallback paths.
+# 2. IMPORTANT: Stock U-Boot's default `run update` checks `recovery_from_udisk` (usb 0 aml_autoscript),
+#    NOT `mmc 1:1 emmc_autoscript`! Before zeroing seek=213, ensure EITHER:
+#      (a) `bootcmd` in Stock U-Boot env is updated via a verified `/etc/fw_env.config` to run `emmc_autoscript`, OR
+#      (b) Your tested FAT32 USB stick with `aml_autoscript` remains connected in Port X2 as cold-boot rescue.
+
+# 3. ONLY after steps 0-2 are verified, zero the first 16 MiB of Android's legacy 'boot' partition at 213 MiB
+dd if=/dev/zero of=/dev/mmcblk2 bs=1M seek=213 count=16 conv=fsync
+sync
 ```
 
 > [!TIP]
-> **Before unplugging power:** double-check `dd` targeted `/dev/mmcblk2` at **`seek=213`**, NOT `seek=0` (which would wipe the Amlogic bootloader)! Double-check with `lsblk` that `/dev/mmcblk2` is indeed the internal eMMC (`H8G4a`).
+> **Before unplugging power:** double-check `lsblk` confirms `/dev/mmcblk2` is the internal eMMC (`H8G4a`), and confirm `dd` used **`seek=213`**, **NEVER `seek=0`** (which would destroy the Amlogic bootloader)!
