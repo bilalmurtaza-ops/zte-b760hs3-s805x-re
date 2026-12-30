@@ -19,7 +19,8 @@ An evidence-grounded hardware reverse-engineering monograph, Android 7.1.2 Binde
 > This investigation paired hands-on hardware testing with local-only reverse-engineering tools and AI-assisted analysis. Every offset, memory address, command string, and patch below is grounded in **direct inspection of physical silicon, live device dumps, or raw binary bytes** — never unverified model output. See [`docs/06-methodology-and-ai-workflow.md`](docs/06-methodology-and-ai-workflow.md) for a candid audit of **five concrete AI-generated bugs** (including PowerShell `${var}` stripping, a missing 8-byte script subheader, and a false 0 V USB VBUS diagnosis) caught and disproven through empirical verification.
 
 > [!WARNING]
-> **Installing to internal eMMC?** Do **not** reboot immediately after `armbian-install -a no`. Because `BLANK1="700"` preserves sectors `0`–`700 MiB`, the legacy Android `boot` partition at **213 MiB (`0xd500000`)** survives and traps Stock U-Boot `storeboot` in a zombie Android boot loop. Follow [`docs/04-safe-emmc-installation-guide.md`](docs/04-safe-emmc-installation-guide.md) (mandatory 16 MiB wipe at `seek=213`) and read [`docs/05-lockout-postmortem-and-s1-forensics.md`](docs/05-lockout-postmortem-and-s1-forensics.md) before modifying eMMC.
+> **Learn From Our Mistake — Do NOT Hit the 213 MiB Zombie Boot Lockout**
+> **This exact mistake is what locked out our own test unit.** After `armbian-install -a no` succeeded, we rebooted without wiping the legacy Android `boot` partition at **213 MiB (`0xd500000`)** — because `BLANK1="700"` preserves sectors `0`–`700 MiB`, Stock U-Boot `storeboot` kept booting a broken zombie Android kernel instead of Armbian, leaving our box locked out until hardware recovery (`X8` UART or eMMC MaskROM). **If you follow [`docs/04-safe-emmc-installation-guide.md`](docs/04-safe-emmc-installation-guide.md) and run the mandatory 16 MiB wipe at `seek=213` *before* rebooting, you should not hit this lockout.** Full post-mortem: [`docs/05-lockout-postmortem-and-s1-forensics.md`](docs/05-lockout-postmortem-and-s1-forensics.md).
 
 ---
 
@@ -166,7 +167,7 @@ flowchart LR
     BL --> ENV --> BOOT --> MID --> GAP --> P1 --> P2
 ```
 
-> **Why cold boot hung on the PTCL logo:** Stock `storeboot` runs `if imgread kernel boot ${loadaddr}; then bootm ${loadaddr}; fi; run update;`. As long as the 213 MiB header remains intact, U-Boot never falls through to `run update` or `emmc_autoscript`. Zeroing the first 16 MiB at `seek=213` **before rebooting** prevents the lockout completely.
+> **What happened to us (and how you avoid it):** Stock `storeboot` runs `if imgread kernel boot ${loadaddr}; then bootm ${loadaddr}; fi; run update;`. We skipped wiping the 213 MiB header before rebooting, so U-Boot kept booting the leftover Android kernel (which hung on the PTCL logo after `/system` was overwritten) and never reached `run update` or `emmc_autoscript`. **Zeroing the first 16 MiB at `seek=213` *before* your first reboot** (as documented in [`docs/04-safe-emmc-installation-guide.md`](docs/04-safe-emmc-installation-guide.md)) avoids the trap we fell into.
 
 ---
 
