@@ -95,7 +95,7 @@ Starting from a locked Android 7.1.2 IPTV box with **no microSD slot**, **no AV-
 | :---: | :---: | :---: |
 | ![Device Info HW showing 887 MiB RAM](assets/screen-ram-proof.jpg) | ![ZTE OTA Fault code 0004](assets/screen-ota-fault-0004.png) | ![Android Recovery error 10015](assets/screen-recovery-error-10015.jpg) |
 
-### 4. Live Mainline Linux 6.12 SSH Proof (Windows Direct-Ethernet Link)
+### 4. Live Mainline Linux 6.12 SSH Proof (Windows Direct-Ethernet Link) Before we screwed up :)
 
 Captured over SSH (`root@armbian`) from the host Windows laptop while the B760HS3 was running **Armbian OS `v26.11.0` (`6.12.117-ophub`, Debian 12 Bookworm)** on the isolated direct-Ethernet ICS subnet (`192.168.137.93`):
 
