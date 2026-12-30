@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment / local secrets
+.env
+.env.local
+*.key
+*.pem
+*.pub
+
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Strictly exclude copyrighted vendor binaries, firmware dumps, and compiled boot artifacts
+*.apk
+*.so
+*.dex
+*.bin
+*.img
+*.exe
+*.dll
+*.dat
+*.scr
+*.dtb
+*.zip
+*.tar
+*.tar.gz
+*.xz
+u-boot.ext
+u-boot.emmc
+zImage
+Image
+uInitrd
+platform-tools/

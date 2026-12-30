@@ -1,0 +1,10 @@
+# Sanitized Armbian headless first-boot template.
+# Rename to armbian_first_run.txt on the FAT32 boot partition and replace placeholders.
+FR_net_change_defaults=1
+FR_net_ethernet_enabled=1
+FR_net_wifi_enabled=0
+FR_net_wifi_ssid='<YOUR_WIFI_SSID>'
+FR_net_wifi_key='<YOUR_WIFI_PASSWORD>'
+FR_net_wifi_countrycode='PK'
+FR_net_use_static=0
+FR_general_delete_this_file_after_completion=1

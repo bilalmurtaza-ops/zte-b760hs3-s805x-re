@@ -1,0 +1,3 @@
+# Core CLI tools in tools/ use Python 3.9+ standard library only (zero runtime dependencies).
+# Optional: only required if regenerating annotated PCB imagery.
+Pillow>=10.0.0

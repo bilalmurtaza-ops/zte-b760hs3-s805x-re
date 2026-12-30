@@ -1,0 +1,10 @@
+--- a/meson-gxl-s805x-p241.dts
++++ b/meson-gxl-s805x-p241.dts
+@@ -1,6 +1,5 @@
+ 		mmc@74000 {
+ 			compatible = "amlogic,meson-gx-mmc";
+-			max-frequency = <0xbebc200>;
+-			mmc-hs200-1_8v;
++			max-frequency = <0x2faf080>;
+ 			mmc-ddr-1_8v;
+ 		};
