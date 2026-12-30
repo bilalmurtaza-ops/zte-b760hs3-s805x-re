@@ -30,7 +30,7 @@ The stock PTCL Settings interface advertises **2 GB RAM**, but three independent
 ![Device Info HW showing 887 MiB RAM](../assets/screen-ram-proof.jpg)
 
 > [!IMPORTANT]
-> **Porting Consequence:** Any bootloader script that assumes a 2 GB memory map (such as Ophub's default `loadaddr=0x44000000` at 1,152 MB) immediately triggers an **ARMv8 Synchronous Abort** because physical DRAM ends at `0x3FFFFFFF` (1,024 MB). See [03-uboot-internals-and-linux-bringup.md](03-uboot-internals-and-linux-bringup.md).
+> **Porting Consequence:** Any bootloader script that assumes a 2 GB memory map (such as Ophub's default `loadaddr=0x44000000` at 1,088 MiB) immediately triggers an **ARMv8 Synchronous Abort** because physical DRAM ends at `0x3FFFFFFF` (1,024 MiB). See [03-uboot-internals-and-linux-bringup.md](03-uboot-internals-and-linux-bringup.md).
 
 ---
 

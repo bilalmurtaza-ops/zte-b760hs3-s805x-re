@@ -31,7 +31,7 @@ Omitting those 8 bytes causes Stock U-Boot to silently reject or truncate the sc
 
 ### Hurdle 2 — The 1 GB Physical RAM Ceiling (`0x3FFFFFFF`)
 
-Ophub's generic Amlogic templates target 2 GB+ boards with `loadaddr = 0x44000000` (1,152 MB). Because the B760HS3 has **1 GB DDR4** (`0x00000000`–`0x3FFFFFFF`), touching `>= 0x40000000` triggers an immediate **ARMv8 Synchronous Abort** (`esr 0x96000010`).
+Ophub's generic Amlogic templates target 2 GB+ boards with `loadaddr = 0x44000000` (1,088 MiB). Because the B760HS3 has **1 GB DDR4** (`0x00000000`–`0x3FFFFFFF`), touching `>= 0x40000000` triggers an immediate **ARMv8 Synchronous Abort** (`esr 0x96000010`).
 
 #### Verified Safe 1 GB Memory Map
 
