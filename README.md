@@ -343,8 +343,10 @@ The remaining verified recovery paths (requiring hardware not on hand during the
 
 ---
 
-## Related Work
+## Upstream & Related Work
 
+- [ophub/amlogic-s9xxx-armbian](https://github.com/ophub/amlogic-s9xxx-armbian) — Community Amlogic TV-box Armbian fork that produced the `6.12.117-ophub` image used in this bring-up (see our device report in [Discussion #3846](https://github.com/ophub/amlogic-s9xxx-armbian/discussions/3846)).
+- [armbian/build](https://github.com/armbian/build) — Official upstream Armbian build framework. *(Note: `ophub/amlogic-s9xxx-armbian` is an independent third-party fork and is not supported on the official Armbian forums — direct `-ophub` issues/questions to the `ophub` repository.)*
 - [bilalmurtaza-ops/kasda-kw58283-bcm6318-re](https://github.com/bilalmurtaza-ops/kasda-kw58283-bcm6318-re) — Companion hardware reverse-engineering monograph, security audit, and hardened console for the Kasda KW58283 (Broadcom BCM6318) DSL gateway.
 
 ---
