@@ -72,7 +72,7 @@ Reference repo: `https://github.com/bilalmurtaza-ops/zte-b760hs3-s805x-re`
 1. **TRAP #1 — The 213 MiB Zombie Android `boot` Lockout (LOCKED OUT THE REFERENCE UNIT!):**
    - `armbian-install -a no` uses `BLANK1="700"`, putting `mmcblk2p1` at sector `1433600` (`700 MiB` / ~734 MB) and `mmcblk2p2` at ~1.2 GiB. That destroys Android `/system` (`p13`), **but leaves Android `boot` (`p2`) intact at 213 MiB (`0xd500000`)**.
    - On reboot, Stock U-Boot `storeboot` finds the leftover Android kernel at 213 MiB, boots it, paints the PTCL logo, fails to mount overwritten `/system`, and freezes forever.
-   - **EVEN WORSE — Watch the `run update` fallthrough trap!** Stock U-Boot's `update` command checks `recovery_from_sdcard`, then **`usb 0` for `aml_autoscript`**, then `recovery_from_flash`. It does **NOT** automatically check `mmc 1:1` for `emmc_autoscript` unless Stock U-Boot's `bootcmd` in `env` (`p1`) was updated to run `emmc_autoscript` **OR** a working FAT32 USB stick with `aml_autoscript` stays plugged into `X2` on cold boot!
+   - **EVEN WORSE — Watch the `run update` fallthrough trap!** Stock U-Boot's `update` command checks `recovery_from_sdcard`, then **`usb 0` for `aml_autoscript`**, then `recovery_from_flash`. In the variables dumped from the reference unit nothing references `emmc_autoscript` (`recovery_from_sdcard` / `start_autoscript` were **not** dumped, so verify on your unit) — do not assume it is checked automatically unless Stock U-Boot's `bootcmd` in `env` (`p1`) was updated to run `emmc_autoscript` **OR** a working FAT32 USB stick with `aml_autoscript` stays plugged into `X2` on cold boot!
    - **Therefore, BEFORE ever zeroing `seek=213`:** (a) save an off-box backup of `env`, `boot`, `logo`, `recovery`, `dtb`, and `misc`; (b) verify `emmc_autoscript` + `u-boot.emmc` exist on `mmcblk2p1` and use a safe 1 GB memory map; (c) verify how Stock U-Boot will actually boot Armbian after `seek=213` is wiped (updated `bootcmd` via verified `fw_env.config` OR tested USB `aml_autoscript` fallback); (d) get my explicit `CONFIRM` before running `dd if=/dev/zero of=/dev/mmcblk2 bs=1M seek=213 count=16 conv=fsync`!
 
 2. **TRAP #2 — Omitted 8-Byte `IH_TYPE_SCRIPT` Subheader (`ih_type = 6`, NOT `4`):**
@@ -81,7 +81,7 @@ Reference repo: `https://github.com/bilalmurtaza-ops/zte-b760hs3-s805x-re`
 3. **TRAP #3 — 1 GB Physical RAM Ceiling (`0x3FFFFFFF`):**
    - Never use `0x44000000` (`1,088 MiB`) or any address `>= 0x40000000` — triggers ARMv8 Synchronous Abort `esr 0x96000010`.
    - Use the verified safe 1 GB map:
-     - `u-boot.ext`: `0x01000000`–`0x0109DD37` (16.0–16.6 MiB)
+     - `u-boot.ext`: `0x01000000`–`0x0109DD36` (16.0–16.6 MiB)
      - `chain.scr` / `loadaddr` (`uEnv.txt` buffer): `0x02000000` (32 MiB)
      - `fdt_addr_r`: `0x08008000` (128 MiB)
      - `kernel_addr_r`: `0x11000000` (272 MiB)
@@ -89,7 +89,7 @@ Reference repo: `https://github.com/bilalmurtaza-ops/zte-b760hs3-s805x-re`
      - `fdt_high` ceiling: `0x20000000` (512 MiB)
 
 4. **TRAP #4 — `0x01080000` RAM Self-Overwrite Bug:**
-   - Stock U-Boot loads and executes `aml_autoscript` at `0x01080000`, which lies **inside** `u-boot.ext`'s load range (`0x01000000`–`0x0109DD37`).
+   - Stock U-Boot loads and executes `aml_autoscript` at `0x01080000`, which lies **inside** `u-boot.ext`'s load range (`0x01000000`–`0x0109DD36`).
    - NEVER put `fatload usb ... 0x01000000 u-boot.ext; go 0x01000000` directly in `aml_autoscript`.
    - ALWAYS use the 2-stage trampoline:
      - `boot/aml_autoscript.cmd` (`0x01080000`) → `fatload usb 0 0x02000000 chain.scr; autoscr 0x02000000`
@@ -150,7 +150,7 @@ While booted from USB Armbian, inspect exact block offsets and back up Stock And
    - **Option B (Standalone eMMC Boot):**
      1. Run `armbian-install -a no` using the `p241` profile.
      2. Confirm `/dev/mmcblk2p1` (FAT32 `BOOT_EMMC`) and `/dev/mmcblk2p2` (ext4 `ROOTFS_EMMC`), inspect `/etc/fstab` UUIDs, verify the **50 MHz patched DTB**, `uEnv.txt`, `emmc_autoscript`, and `u-boot.emmc` exist on `mmcblk2p1`, and lint `emmc_autoscript`'s source/memory map.
-     3. **Explicitly verify the cold-boot handoff path:** Stock `storeboot` → `run update` does **NOT** check `mmc 1:1 emmc_autoscript` automatically. Confirm either (i) `bootcmd` in Stock U-Boot `env` is safely updated via verified `/etc/fw_env.config` to check `emmc_autoscript` first, **or** (ii) a tested FAT32 USB stick with `aml_autoscript` stays plugged into `X2` on reboot so `run update` → `recovery_from_udisk` can always rescue us!
+     3. **Explicitly verify the cold-boot handoff path:** Stock `storeboot` → `run update`, as dumped from the reference unit, does not reference `mmc 1:1 emmc_autoscript` (verify `recovery_from_sdcard` / `start_autoscript` on your unit). Confirm either (i) `bootcmd` in Stock U-Boot `env` is safely updated via verified `/etc/fw_env.config` to check `emmc_autoscript` first, **or** (ii) a tested FAT32 USB stick with `aml_autoscript` stays plugged into `X2` on reboot so `run update` → `recovery_from_udisk` can always rescue us!
      4. Only after steps 1–3 are verified AND I reply `CONFIRM`, wipe the 16 MiB zombie Android `boot` header:
         ```bash
         dd if=/dev/zero of=/dev/mmcblk2 bs=1M seek=213 count=16 conv=fsync

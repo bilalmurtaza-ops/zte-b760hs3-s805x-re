@@ -119,7 +119,7 @@ sync
 umount /mnt/emmc_boot
 
 # 2. IMPORTANT: Stock U-Boot's default `run update` checks `recovery_from_udisk` (usb 0 aml_autoscript),
-#    NOT `mmc 1:1 emmc_autoscript`! Before zeroing seek=213, ensure EITHER:
+#    and, in the variables we dumped, nothing references `emmc_autoscript` (verify `recovery_from_sdcard` / `start_autoscript` on your unit). Before zeroing seek=213, ensure EITHER:
 #      (a) `bootcmd` in Stock U-Boot env is updated via a verified `/etc/fw_env.config` to run `emmc_autoscript`, OR
 #      (b) Your tested FAT32 USB stick with `aml_autoscript` remains connected in Port X2 as cold-boot rescue.
 

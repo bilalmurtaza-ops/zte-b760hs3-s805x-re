@@ -37,7 +37,7 @@ Ophub's generic Amlogic templates target 2 GB+ boards with `loadaddr = 0x4400000
 
 | Region | Address | Size / Range | Purpose |
 | :--- | :--- | :--- | :--- |
-| `u-boot.ext` | `0x01000000` | `646,455 B` (`0x01000000`–`0x0109DD37`) | Mainline U-Boot 2020.07 payload |
+| `u-boot.ext` | `0x01000000` | `646,455 B` (`0x01000000`–`0x0109DD36`) | Mainline U-Boot 2020.07 payload |
 | Stock `loadaddr` | `0x01080000` | Overlaps `u-boot.ext`! | Where Stock U-Boot loads `aml_autoscript` |
 | `chain.scr` / `loadaddr` | `0x02000000` | 32 MB mark | Stage-2 trampoline & `uEnv.txt` import buffer |
 | `fdt_addr_r` | `0x08008000` | 128 MB mark | Device Tree Blob (`meson-gxl-s805x-p241.dtb`) |
@@ -47,13 +47,13 @@ Ophub's generic Amlogic templates target 2 GB+ boards with `loadaddr = 0x4400000
 
 ### Hurdle 3 — The `0x01080000` RAM Self-Overwrite Bug (2-Stage Trampoline)
 
-Because `u-boot.ext` loads at `0x01000000` with length `646,455` bytes (`0x9DD37`), it spans **`0x01000000` through `0x0109DD37`**. Stock U-Boot executes `aml_autoscript` right inside that range at **`0x01080000`**.
+Because `u-boot.ext` loads at `0x01000000` with length `646,455` bytes (`0x9DD37`), it spans **`0x01000000` through `0x0109DD36`**. Stock U-Boot executes `aml_autoscript` right inside that range at **`0x01080000`**.
 
 If `aml_autoscript` runs `fatload usb 0 0x01000000 u-boot.ext; go 0x01000000`, the `fatload` overwrites the running script before `go 0x01000000` is parsed!
 
 **Verified Fix — 2-Stage Trampoline:**
 1. [`boot/aml_autoscript.cmd`](../boot/aml_autoscript.cmd) executes at `0x01080000`, loads `chain.scr` to **`0x02000000`**, and calls `autoscr 0x02000000`.
-2. [`boot/chain.cmd`](../boot/chain.cmd) executes safely at `0x02000000` (far above `0x0109DD37`), loads `u-boot.ext` to `0x01000000`, and executes `go 0x01000000`.
+2. [`boot/chain.cmd`](../boot/chain.cmd) executes safely at `0x02000000` (far above `0x0109DD36`), loads `u-boot.ext` to `0x01000000`, and executes `go 0x01000000`.
 
 ### Hurdle 4 — Android 7.1.2 FUSE Write-Back Trap
 

@@ -44,10 +44,10 @@ The stock PTCL Settings interface advertises **2 GB RAM**, but three independent
 | **`X4`** | Front (bottom edge) | 10/100 RJ45 Ethernet | Driven by `dwmac-meson` MAC via `PPT PSF-16211` |
 | **`X6`** | Front (bottom edge) | Optical SPDIF Out | Digital audio output |
 | **`X7`** | Front (bottom edge) | 12 V DC Barrel Jack | Primary power input |
-| **`X8`** | Front (near `X7`) | **6-Pin 3.3 V UART Header** | **Unpopulated** 2×3 through-hole pads labeled `1` and `2` (verify GND/TX/RX/VCC with a multimeter before soldering) |
+| **`X8`** | Front (near `X7`) | **6-Pin Header (presumed UART)** | **Unpopulated** 2×3 through-hole pads labeled `1` and `2` (verify GND/TX/RX/VCC with a multimeter before soldering) |
 | **`X12`** | Front (bottom edge) | 3.5 mm Analog AV Jack | **NO internal reset switch** — toothpick recovery does NOT exist |
 | **`D12`** | Front (around eMMC) | Unpopulated TSOP-48 Pads | Dual-footprint design for raw NAND SKU (unpopulated on eMMC boards) |
-| **`S1`** | Rear (top-left corner) | Momentary Tactile Switch | Wired as Amlogic `upgrade_key` (cold-boot hold behavior analyzed in [05-lockout-postmortem-and-s1-forensics.md](05-lockout-postmortem-and-s1-forensics.md)) |
+| **`S1`** | Rear (top-left corner) | Momentary Tactile Switch | Behaves like an Amlogic `upgrade_key` (inferred from hold-time behaviour) (cold-boot hold behavior analyzed in [05-lockout-postmortem-and-s1-forensics.md](05-lockout-postmortem-and-s1-forensics.md)) |
 | **`VT1`/`VT2`** | Rear (top edge) | Front LED & IR Drive | Associated with front-panel status LED (green) and IR receiver |
 | — | — | microSD Card Slot | **Absent** (`nosdcard` board configuration) |
 

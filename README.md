@@ -73,7 +73,7 @@ Starting from a locked Android 7.1.2 IPTV box with **no microSD slot**, **no AV-
 | **Wi-Fi / LAN** | Wireless + Ethernet | Realtek **`8189FTV`** (2.4 GHz SDIO, `D14`) + `dwmac-meson` via **PPT `PSF-16211`** magnetics | [PCB Photos](#visual-evidence-gallery) |
 | **microSD Slot** | Assumed present (S905X-like) | **Absent** (`nosdcard`) | [Front PCB](assets/pcb-front-annotated.jpg) |
 | **AV-Jack Reset** | Assumed "toothpick" button in `X12` | **Absent** — `X12` has no switch; recovery tactile switch is underside **`S1`** | [S1 Macro](assets/pcb-s1-switch-macro.jpg) |
-| **UART Header** | Unknown | Unpopulated 2×3 **3.3 V header `X8`** next to 12 V DC jack `X7` | [UART Macro](assets/pcb-uart-x8-macro.jpg) |
+| **UART Header** | Unknown | Unpopulated 2×3 header **`X8`** next to 12 V DC jack `X7` (presumed UART; pinout and voltage not yet multimeter-verified) | [UART Macro](assets/pcb-uart-x8-macro.jpg) |
 | **Userland ABI** | 64-bit Android assumed | 32-bit `armeabi-v7a` Android 7.1.2 (`NHG47L`, kernel `3.14.29`) on 64-bit `armv8l` CPU | [07-telemetry](docs/07-telemetry-sanitized.md) |
 | **USB 5 V VBUS** | Suspected dead on black screen | **Live 5 V on both `X2` and `X3`** (verified via passive HDD enclosure power LED) | [05-postmortem](docs/05-lockout-postmortem-and-s1-forensics.md) |
 | **Mainline eMMC** | Plug-and-play HS200 (200 MHz) | Fails (`error -5`) until DTB strips `mmc-hs200-1_8v` and clamps to **50 MHz DDR52** | [03-uboot](docs/03-uboot-internals-and-linux-bringup.md) |
@@ -195,22 +195,22 @@ flowchart LR
 
 ## 1 GB RAM Ceiling & 2-Stage Trampoline Boot Chain
 
-Stock U-Boot executes `aml_autoscript` at `0x01080000` (`16.5 MiB`), which sits **directly inside** the footprint of mainline `u-boot.ext` (`0x01000000`–`0x0109DD37`). A single-script `fatload` overwrites itself mid-execution. Meanwhile, Ophub's generic `loadaddr=0x44000000` (`1,088 MiB`) exceeds the physical **1 GiB DDR4 ceiling (`0x3FFFFFFF`)**, causing ARMv8 Synchronous Abort `esr 0x96000010`.
+Stock U-Boot executes `aml_autoscript` at `0x01080000` (`16.5 MiB`), which sits **directly inside** the footprint of mainline `u-boot.ext` (`0x01000000`–`0x0109DD36`). A single-script `fatload` overwrites itself mid-execution. Meanwhile, Ophub's generic `loadaddr=0x44000000` (`1,088 MiB`) exceeds the physical **1 GiB DDR4 ceiling (`0x3FFFFFFF`)**, causing ARMv8 Synchronous Abort `esr 0x96000010`.
 
 ```mermaid
 flowchart LR
     A["Stock U-Boot V811021<br/>(eMMC Sector 0)"] -->|"fatload usb 0 0x01080000"| B["aml_autoscript<br/>(72B IH_TYPE_SCRIPT @ 0x01080000)"]
     B -->|"fatload usb 0 0x02000000"| C["chain.scr Trampoline<br/>(32 MiB Safe Zone @ 0x02000000)"]
-    C -->|"fatload usb 0 0x01000000<br/>go 0x01000000"| D["Mainline u-boot.ext<br/>(U-Boot 2020.07-dirty<br/>0x01000000..0x0109DD37)"]
+    C -->|"fatload usb 0 0x01000000<br/>go 0x01000000"| D["Mainline u-boot.ext<br/>(U-Boot 2020.07-dirty<br/>0x01000000..0x0109DD36)"]
     D -->|"boot_targets: usb0 first"| E["boot.scr & uEnv.txt<br/>(loadaddr @ 0x02000000)"]
     E -->|"booti 0x11000000 0x15000000 0x08008000"| F["Linux 6.12.117-ophub<br/>+ 50 MHz DDR52 DTB"]
 ```
 
 | Address | Decimal | Allocation | Reason |
 | :--- | ---: | :--- | :--- |
-| `0x01000000`–`0x0109DD37` | `16.0–16.6 MiB` | `u-boot.ext` (`646,455 B`) | Mainline U-Boot 2020.07 payload |
+| `0x01000000`–`0x0109DD36` | `16.0–16.6 MiB` | `u-boot.ext` (`646,455 B`) | Mainline U-Boot 2020.07 payload |
 | `0x01080000` | `16.5 MiB` | Stock `aml_autoscript` | **Collides with `u-boot.ext`** — must bounce via `chain.scr` |
-| `0x02000000` | `32 MiB` | `chain.scr` / `uEnv.txt` buffer | Clear of `0x0109DD37` overlap |
+| `0x02000000` | `32 MiB` | `chain.scr` / `uEnv.txt` buffer | Clear of `0x0109DD36` overlap |
 | `0x08008000` | `128 MiB` | `fdt_addr_r` | Patched `meson-gxl-s805x-p241.dtb` |
 | `0x11000000` | `272 MiB` | `kernel_addr_r` | Mainline Linux `zImage` / `Image` |
 | `0x15000000` | `336 MiB` | `ramdisk_addr_r` | Initial ramdisk `uInitrd` |
@@ -338,7 +338,7 @@ Empirical testing confirmed two boundaries on this specific unit after Android `
 2. A 50 ms Windows `cfgmgr32.dll` PnP probe over a male-to-male USB-A cable recorded **`0` arrivals** of `1B8E:C003`.
 
 The remaining verified recovery paths (requiring hardware not on hand during the initial sprint) are documented in [`docs/05-lockout-postmortem-and-s1-forensics.md`](docs/05-lockout-postmortem-and-s1-forensics.md):
-- **3.3 V UART on `X8`** *(recommended)* — interrupt Stock U-Boot at `115200 8N1` and erase the 213 MiB Android `boot` header via `store write boot` or fix `bootcmd`.
+- **UART on `X8`** *(recommended; presumed 3.3 V — verify pinout and voltage with a multimeter first)* — interrupt Stock U-Boot at `115200 8N1` and erase the 213 MiB Android `boot` header via `store write boot` or fix `bootcmd`.
 - **eMMC `CLK`/`D0` short to `GND`** — force S805X MaskROM (`1B8E:C003`) for recovery via Amlogic USB Burning Tool.
 
 ---
