@@ -1,5 +1,6 @@
 # ZTE ZXV10 B760HS3 (Amlogic S805X) — Hardware Reverse Engineering & Mainline Linux 6.12 Bring-Up
 
+[![CI](https://github.com/bilalmurtaza-ops/zte-b760hs3-s805x-re/actions/workflows/ci.yml/badge.svg)](https://github.com/bilalmurtaza-ops/zte-b760hs3-s805x-re/actions/workflows/ci.yml)
 [![SoC](https://img.shields.io/badge/SoC-Amlogic_S805X_(gxl__p241__1g)-0f172a?style=flat-square)](docs/01-hardware-and-emmc-layout.md)
 [![Hardware](https://img.shields.io/badge/Hardware-ZTE_ZXV10_B760HS3-1e293b?style=flat-square)](docs/01-hardware-and-emmc-layout.md)
 [![Kernel](https://img.shields.io/badge/Mainline_Linux-6.12.117--ophub-0284c7?style=flat-square)](docs/03-uboot-internals-and-linux-bringup.md)
