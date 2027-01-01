@@ -224,34 +224,57 @@ def lint_script_text(
 ) -> list[str]:
     """Return a list of safety warnings/errors for a U-Boot script targeting 1 GB S805X."""
     findings: list[str] = []
+    seen: set[str] = set()
+
+    def _add(msg: str) -> None:
+        if msg not in seen:
+            seen.add(msg)
+            findings.append(msg)
+
     # Strip full-line `#` comments so commented examples do not trigger false positives
     active_lines = [
         line for line in cmd_text.lstrip("\ufeff").splitlines() if not line.lstrip().startswith("#")
     ]
     active_text = "\n".join(active_lines)
 
-    # 1. Check 0x-prefixed hex literals >= ram_limit (ignoring high bitmasks like 0xffffffff)
+    # 1a. Check 0x-prefixed hex literals >= ram_limit (ignoring high bitmasks like 0xffffffff)
     for m in re.finditer(r"\b0x([0-9a-fA-F]{7,8})\b", active_text):
         val = int(m.group(1), 16)
         if ram_limit <= val < 0xF0000000:
-            findings.append(f"RAM_CEILING: Address 0x{val:08X} exceeds 1 GB limit (0x{ram_limit - 1:08X}).")
+            _add(f"RAM_CEILING: Address 0x{val:08X} exceeds 1 GB limit (0x{ram_limit - 1:08X}).")
+
+    # 1b. Check bare-hex addresses in U-Boot load/jump/env commands (U-Boot treats bare ints as hex)
+    bare_cmd_pats = (
+        re.compile(r"\b(?:fatload|load)\s+\S+\s+\S+\s+([0-9a-fA-F]{7,8})\b", re.IGNORECASE),
+        re.compile(
+            r"\bsetenv\s+(?:\w*addr\w*|dtb_mem_addr|fdt_high|initrd_high)\s+[\"']?([0-9a-fA-F]{7,8})[\"']?(?:\s|;|$)",
+            re.IGNORECASE,
+        ),
+        re.compile(r"\b(?:go|autoscr|bootm|booti)\s+([0-9a-fA-F]{7,8})\b", re.IGNORECASE),
+    )
+    for bpat in bare_cmd_pats:
+        for m in bpat.finditer(active_text):
+            val = int(m.group(1), 16)
+            if ram_limit <= val < 0xF0000000:
+                _add(f"RAM_CEILING: Address 0x{val:08X} exceeds 1 GB limit (0x{ram_limit - 1:08X}).")
 
     # 2. Check fatload/load writing u-boot.ext or u-boot.emmc over script_load_addr
     #    Note: U-Boot parses bare numeric addresses like `1000000` as hexadecimal!
     pat = re.compile(
-        r"\b(?:fatload|load)\s+\S+\s+\S+\s+((?:0x)?[0-9a-fA-F]{6,8})\s+\S*u-boot\.(?:ext|emmc)\b",
+        r"\b(?:fatload|load)\s+\S+\s+\S+\s+((?:0x)?[0-9a-fA-F]{6,8})\s+(\S*u-boot\.(?:ext|emmc))\b",
         re.IGNORECASE,
     )
     for m in pat.finditer(active_text):
         addr = _parse_uboot_hex(m.group(1))
+        target_bin = m.group(2)
         end_excl = addr + uboot_ext_size
         if ram_limit <= addr < 0xF0000000:
-            findings.append(
-                f"RAM_CEILING: Loading u-boot binary at 0x{addr:08X} exceeds 1 GB limit (0x{ram_limit - 1:08X})."
+            _add(
+                f"RAM_CEILING: Address 0x{addr:08X} exceeds 1 GB limit (0x{ram_limit - 1:08X})."
             )
         if addr <= script_load_addr < end_excl:
-            findings.append(
-                f"SELF_OVERWRITE: Loading u-boot binary to 0x{addr:08X}..0x{end_excl - 1:08X} "
+            _add(
+                f"SELF_OVERWRITE: Loading {target_bin} to 0x{addr:08X}..0x{end_excl - 1:08X} "
                 f"overwrites executing script at 0x{script_load_addr:08X}. Use a 2-stage trampoline."
             )
     return findings

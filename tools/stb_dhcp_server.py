@@ -147,6 +147,13 @@ def run_server(
                         f"NOTE: SO_BINDTODEVICE unavailable on {sys.platform}; listening on 0.0.0.0:67.",
                         file=sys.stderr,
                     )
+            else:
+                print(
+                    "WARNING: --iface not set on a POSIX host. On multi-homed machines "
+                    "(e.g. Wi-Fi + Ethernet), 255.255.255.255 DHCP replies may route out the "
+                    "default gateway instead of the STB Ethernet link. Pass --iface <eth_dev>.",
+                    file=sys.stderr,
+                )
 
         sock.bind((bind_host, 67))
         scope = f" (iface={iface})" if iface and sys.platform != "win32" else ""

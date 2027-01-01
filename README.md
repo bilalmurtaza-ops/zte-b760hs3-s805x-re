@@ -4,7 +4,7 @@
 [![Hardware](https://img.shields.io/badge/Hardware-ZTE_ZXV10_B760HS3-1e293b?style=flat-square)](docs/01-hardware-and-emmc-layout.md)
 [![Kernel](https://img.shields.io/badge/Mainline_Linux-6.12.117--ophub-0284c7?style=flat-square)](docs/03-uboot-internals-and-linux-bringup.md)
 [![RAM](https://img.shields.io/badge/RAM-1_GB_DDR4_(Spoofed_2_GB)-dc2626?style=flat-square)](assets/screen-ram-proof.jpg)
-[![Tests](https://img.shields.io/badge/Unit_Tests-37%2F37_Passing-16a34a?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/Unit_Tests-38%2F38_Passing-16a34a?style=flat-square)](tests/)
 [![Python](https://img.shields.io/badge/Toolkit-Python_3.9%2B_Stdlib_Only-334155?style=flat-square)](tools/)
 [![License](https://img.shields.io/badge/License-MIT-0284c7?style=flat-square)](LICENSE)
 [![AI Prompt](https://img.shields.io/badge/AI_Agent_Prompt-Copy--Paste_Ready-7c3aed?style=flat-square)](AGENT_PROMPT.md)
@@ -317,7 +317,7 @@ zte-b760hs3-s805x-re/
 │   ├── zteSTBVer.example.cfg
 │   └── dts/meson-gxl-s805x-p241-emmc-50mhz.patch
 ├── tools/                                       # 7 zero-dependency Python 3 CLIs
-├── tests/                                       # 7 deterministic offline unittest suites (37 tests)
+├── tests/                                       # 7 deterministic offline unittest suites (38 tests)
 └── assets/                                      # 10 annotated, web-optimized & PII-redacted images
 ```
 
@@ -326,7 +326,7 @@ zte-b760hs3-s805x-re/
 ## Verification Snapshot
 
 Latest offline verification run prior to publication:
-- **Unit Tests:** `37/37` passed across all `7` tool suites (`python -m unittest discover -s tests -v`).
+- **Unit Tests:** `38/38` passed across all `7` tool suites (`python -m unittest discover -s tests -v`).
 - **CLI Smoke Tests:** Compiled, verified (`hcrc_ok=True`, `dcrc_ok=True`, `ih_type=6`), and linted `aml_autoscript.cmd`, `chain.cmd`, and `boot.cmd`; built and validated a test `update.zip` (`comment_len=96`, `sign_offset=0`, `custom_len=96`); verified `dtb_emmc_patcher.py` indentation preservation; verified `--help` across all `7` tools.
 - **OPSEC & Binary Hygiene:** Automated recursive scan returned **`0` hits** for credentials, local paths, full MACs, STBID, CPU serial, PCB barcode, un-anonymized operator IPs, or vendor binary extensions (`.apk`, `.so`, `.dex`, `.bin`, `.img`, `.exe`, `.dll`, `.dat`, `.scr`, `.dtb`, `.zip`).
 - **Visual & Link Integrity:** All `10` assets visually inspected post-redaction (including live Armbian `6.12.117-ophub` SSH proofs); all relative Markdown links and image embeds verified programmatically.

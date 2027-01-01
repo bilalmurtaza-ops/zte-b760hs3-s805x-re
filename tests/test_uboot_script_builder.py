@@ -100,6 +100,19 @@ class TestUBootScriptBuilder(unittest.TestCase):
         self.assertEqual(len(ram_hits), 1)
         self.assertEqual(len(overlap_hits), 2)
 
+    def test_linter_catches_bare_hex_non_uboot_ram_ceiling(self) -> None:
+        bad = (
+            "fatload usb 0 44000000 zImage\n"
+            "setenv loadaddr 45000000\n"
+            'setenv kernel_addr_r "48000000"\n'
+            "echo 20261231\n"
+        )
+        findings = usb_mod.lint_script_text(bad, script_load_addr=0x08000000)
+        self.assertEqual(len(findings), 3)
+        self.assertTrue(any("0x44000000" in f for f in findings))
+        self.assertTrue(any("0x45000000" in f for f in findings))
+        self.assertTrue(any("0x48000000" in f for f in findings))
+
     def test_linter_passes_safe_two_stage_scripts(self) -> None:
         stage1 = "if fatload usb 0 0x02000000 chain.scr; then autoscr 0x02000000; fi;\n"
         stage2 = "if fatload usb 0 0x01000000 u-boot.ext; then go 0x01000000; fi;\n"

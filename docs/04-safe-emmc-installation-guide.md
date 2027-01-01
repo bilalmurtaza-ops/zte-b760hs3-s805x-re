@@ -50,8 +50,13 @@ Flush write buffers completely before unplugging the USB drive (`sync` on Linux,
 
 1. Connect Ethernet (`X4`) to your host laptop and start the local DHCP server if needed:
    ```bash
+   # Windows (Admin PowerShell/CMD):
    python tools/stb_dhcp_server.py --interface-ip 169.254.18.117 --client-ip 169.254.18.50
+
+   # Linux (multi-homed host with Wi-Fi + Ethernet — always pass --iface <eth_dev>!):
+   sudo python3 tools/stb_dhcp_server.py --iface eth0 --interface-ip 169.254.18.117 --client-ip 169.254.18.50
    ```
+   *(Omitting `--iface` on a Linux laptop connected to Wi-Fi can cause `255.255.255.255` DHCP replies to route out your Wi-Fi default gateway instead of the STB Ethernet link.)*
 2. Trigger recovery from live ADB (`ZTEUpgrade.apk` runs as `uid=1000`):
    ```bash
    adb connect <STB_IP>:5555
