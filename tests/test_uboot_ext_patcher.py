@@ -1,6 +1,7 @@
 """Unit tests for tools/uboot_ext_patcher.py."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,12 +31,42 @@ class TestUBootExtPatcher(unittest.TestCase):
         self.assertIn(b"boot_targets=romusb usb0 mmc0 mmc1 mmc2 pxe dhcp ", patched)
         self.assertEqual(self.SAMPLE[offset : offset + 19], patcher.OLD_ORDER)
 
+    def test_patch_refuses_non_boot_targets_context(self) -> None:
+        fake = b"\x00other_var=mmc0 mmc1 mmc2 usb0\x00"
+        with self.assertRaises(ValueError):
+            patcher.patch_boot_targets(fake)
+
     def test_patch_refuses_already_patched_or_mismatched_length(self) -> None:
         patched, _ = patcher.patch_boot_targets(self.SAMPLE)
         with self.assertRaises(ValueError):
             patcher.patch_boot_targets(patched)
         with self.assertRaises(ValueError):
             patcher.patch_boot_targets(self.SAMPLE, old=b"mmc0", new=b"usb00")
+
+    def test_cli_dry_run_inplace_backup_and_no_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_path = Path(tmp) / "u-boot.ext"
+            bin_path.write_bytes(self.SAMPLE)
+
+            # dry-run does not modify file
+            self.assertEqual(patcher.main(["patch", str(bin_path), "--dry-run"]), 0)
+            self.assertEqual(bin_path.read_bytes(), self.SAMPLE)
+
+            # in-place creates .bak backup
+            self.assertEqual(patcher.main(["patch", str(bin_path), "--in-place"]), 0)
+            bak_path = Path(tmp) / "u-boot.ext.bak"
+            self.assertTrue(bak_path.is_file())
+            self.assertEqual(bak_path.read_bytes(), self.SAMPLE)
+            self.assertIn(patcher.NEW_ORDER, bin_path.read_bytes())
+
+            # --no-backup skips creating .bak
+            bin2 = Path(tmp) / "u-boot2.ext"
+            bin2.write_bytes(self.SAMPLE)
+            self.assertEqual(patcher.main(["patch", str(bin2), "--in-place", "--no-backup"]), 0)
+            self.assertFalse(Path(tmp, "u-boot2.ext.bak").exists())
+
+            # missing file returns exit code 1
+            self.assertEqual(patcher.main(["inspect", str(Path(tmp) / "nope.bin")]), 1)
 
 
 if __name__ == "__main__":

@@ -15,12 +15,34 @@ from __future__ import annotations
 
 import argparse
 import io
+import os
 import struct
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
 HEADER_LEN = 96
+EOCD_MIN_LEN = 22
+EOCD_SIG = b"PK\x05\x06"
+
+
+def _atomic_write_bytes(dest: Path, data: bytes) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dest.name}.", suffix=".tmp", dir=str(dest.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, dest)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def build_ota_comment(header_bytes: bytes | None = None, sign_offset: int = 0) -> bytes:
@@ -35,8 +57,10 @@ def build_ota_comment(header_bytes: bytes | None = None, sign_offset: int = 0) -
         header_bytes = b"ZTE_OTA_HDR_V1".ljust(HEADER_LEN, b"\x00")
     if len(header_bytes) != HEADER_LEN:
         raise ValueError(f"Header must be exactly {HEADER_LEN} bytes (got {len(header_bytes)})")
-    if sign_offset < 0 or sign_offset > 0xFFFF:
-        raise ValueError(f"sign_offset out of uint16 range: {sign_offset}")
+    if sign_offset < 0 or (HEADER_LEN + sign_offset) > 0xFFFF:
+        raise ValueError(
+            f"sign_offset out of valid ZIP comment range (0..{0xFFFF - HEADER_LEN}): {sign_offset}"
+        )
     if sign_offset == 0:
         body = bytearray(header_bytes)
         total_len = len(body)  # 96 (0x0060)
@@ -51,7 +75,11 @@ def build_ota_comment(header_bytes: bytes | None = None, sign_offset: int = 0) -
     return header_bytes + tail
 
 
-def build_ota_zip(output_path: Path, inner_files: dict[str, bytes] | None = None) -> None:
+def build_ota_zip(
+    output_path: Path,
+    inner_files: dict[str, bytes] | None = None,
+    sign_offset: int = 0,
+) -> None:
     """Write a minimal ZIP archive with a valid 96-byte ZTE EOCD comment."""
     if inner_files is None:
         inner_files = {"META-INF/placeholder.txt": b"ZTE USB_downHeader test payload\n"}
@@ -59,21 +87,30 @@ def build_ota_zip(output_path: Path, inner_files: dict[str, bytes] | None = None
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_STORED) as zf:
         for arcname, content in inner_files.items():
             zf.writestr(arcname, content)
-        zf.comment = build_ota_comment()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(buf.getvalue())
+        zf.comment = build_ota_comment(sign_offset=sign_offset)
+    _atomic_write_bytes(output_path, buf.getvalue())
 
 
-def verify_ota_zip(data: bytes) -> tuple[bool, dict[str, int | str]]:
-    """Replicate `libzteupgrade_jni.so` `USB_downHeader` (0x34b60..0x34c02) check."""
-    if len(data) < 22:
-        return False, {"error": "File smaller than minimum ZIP EOCD (22 bytes)"}
+def verify_ota_zip(data: bytes) -> tuple[bool, dict[str, int | str | bool]]:
+    """Replicate `libzteupgrade_jni.so` `USB_downHeader` (0x34b60..0x34c02) + ZIP EOCD check."""
+    if len(data) < EOCD_MIN_LEN:
+        return False, {"error": f"File smaller than minimum ZIP EOCD ({EOCD_MIN_LEN} bytes)"}
+
     comment_len = struct.unpack_from("<H", data, len(data) - 2)[0]
     sign_offset = struct.unpack_from("<H", data, len(data) - 6)[0]
     custom_len = comment_len - sign_offset
-    ok = comment_len > 0x5F and custom_len == HEADER_LEN and len(data) >= 22 + comment_len
+
+    eocd_pos = len(data) - comment_len - EOCD_MIN_LEN
+    eocd_ok = (
+        eocd_pos >= 0
+        and data[eocd_pos : eocd_pos + 4] == EOCD_SIG
+        and struct.unpack_from("<H", data, eocd_pos + 20)[0] == comment_len
+    )
+
+    ok = eocd_ok and comment_len > 0x5F and custom_len == HEADER_LEN
     return ok, {
         "file_size": len(data),
+        "eocd_ok": eocd_ok,
         "comment_len": comment_len,
         "sign_offset": sign_offset,
         "custom_len": custom_len,
@@ -87,22 +124,36 @@ def main(argv: list[str] | None = None) -> int:
     p_build = sub.add_parser("build", help="Create a test update.zip with a conforming 96-byte comment.")
     p_build.add_argument("output", type=Path, help="Output ZIP path")
     p_build.add_argument("--manifest", type=Path, help="Optional zteSTBVer.cfg to embed inside ZIP")
+    p_build.add_argument(
+        "--sign-offset",
+        type=int,
+        default=0,
+        help="Optional signOffset tail padding (0 or >= 6, default: 0)",
+    )
 
     p_verify = sub.add_parser("verify", help="Run exact USB_downHeader (0x34b60) validation on a ZIP.")
     p_verify.add_argument("input", type=Path, help="Path to update.zip")
 
     args = parser.parse_args(argv)
-    if args.command == "build":
-        files: dict[str, bytes] = {"META-INF/placeholder.txt": b"ZTE USB_downHeader test payload\n"}
-        if args.manifest:
-            files[args.manifest.name] = args.manifest.read_bytes()
-        build_ota_zip(args.output, inner_files=files)
-        print(f"Created {args.output} ({args.output.stat().st_size} bytes)")
-        return 0
+    try:
+        if args.command == "build":
+            files: dict[str, bytes] = {"META-INF/placeholder.txt": b"ZTE USB_downHeader test payload\n"}
+            if args.manifest:
+                if not args.manifest.is_file():
+                    raise FileNotFoundError(f"Manifest file not found or not a file: {args.manifest}")
+                files[args.manifest.name] = args.manifest.read_bytes()
+            build_ota_zip(args.output, inner_files=files, sign_offset=args.sign_offset)
+            print(f"Created {args.output} ({args.output.stat().st_size} bytes)")
+            return 0
 
-    ok, info = verify_ota_zip(args.input.read_bytes())
-    print(f"USB_downHeader valid={ok} details={info}")
-    return 0 if ok else 1
+        if not args.input.is_file():
+            raise FileNotFoundError(f"ZIP file not found or not a file: {args.input}")
+        ok, info = verify_ota_zip(args.input.read_bytes())
+        print(f"USB_downHeader valid={ok} details={info}")
+        return 0 if ok else 1
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

@@ -39,6 +39,25 @@ class TestZteBinderParcel(unittest.TestCase):
         with self.assertRaises(ValueError):
             binder_mod.decode_binder_parcel(parcel)
 
+    def test_permission_denial_and_missing_service_raise(self) -> None:
+        with self.assertRaises(ValueError):
+            binder_mod.decode_binder_parcel("Permission Denial: can't use system control service")
+        with self.assertRaises(ValueError):
+            binder_mod.decode_binder_parcel("Service system_control does not exist.")
+
+    def test_truncated_utf16_parcel_raises(self) -> None:
+        raw = (0).to_bytes(4, "little") + (40).to_bytes(4, "little") + b"a\x00b\x00"
+        words = [int.from_bytes(raw[i : i + 4], "little") for i in range(0, len(raw), 4)]
+        dump = "Result: Parcel(\n  0x00000000: " + " ".join(f"{w:08x}" for w in words) + " '...'\n)"
+        with self.assertRaises(ValueError):
+            binder_mod.decode_binder_parcel(dump)
+
+    def test_validate_key_rejects_shell_metacharacters(self) -> None:
+        self.assertEqual(binder_mod.validate_key("recovery_from_udisk"), "recovery_from_udisk")
+        for bad in ("bootcmd; id", "bootcmd && reboot", "../etc/passwd", ""):
+            with self.assertRaises(ValueError):
+                binder_mod.validate_key(bad)
+
 
 if __name__ == "__main__":
     unittest.main()
