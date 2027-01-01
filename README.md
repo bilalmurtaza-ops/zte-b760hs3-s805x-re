@@ -14,6 +14,8 @@ An evidence-grounded hardware reverse-engineering monograph, Android 7.1.2 Binde
 > [!IMPORTANT]
 > **Legal, Ethical & OPSEC Scope**
 > All research, probing, and flashing were conducted strictly on **privately owned, retired consumer hardware** for e-waste reduction and local Linux repurposing. **No proprietary firmware images, APKs, shared libraries, compiled `.scr`/`.dtb` artifacts, private keys, or personal credentials** are redistributed here. The rear PCB barcode (`[SERIAL REDACTED]`), unique MAC suffixes (`AC:00:D0:XX:XX:XX`), STBID, CPU serial, local paths, and operator server last octets (`182.176.xxx.xxx`, `182.184.xxx.xxx`, `10.28.xxx.xxx`) have been redacted or anonymized. The MIT license covers only the original code, patches, and documentation authored in this repository.
+>
+> **Disclaimer & No Warranty:** Everything in this repository is provided **"as is", without warranty of any kind**, strictly for educational and informational purposes. Modifying bootloaders, Device Trees, or internal eMMC carries an inherent risk of **bricking, permanent hardware damage, data loss, voided warranties, or electric shock / short circuits**. Proceed entirely **at your own risk** — the author and contributors assume no liability for any damage, lockout, or loss resulting from using these guides, patches, scripts, or prompts.
 
 > [!NOTE]
 > **Transparent Human + AI-Assisted Workflow**
